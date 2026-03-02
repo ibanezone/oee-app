@@ -390,22 +390,64 @@ elif st.session_state.data_loaded:
 # ── Sample data download ──────────────────────────────────────────────────────
 st.markdown("---")
 st.subheader("Need sample data to test?")
+st.caption("Click to generate and download realistic sample files instantly — no setup required.")
 col_a, col_b = st.columns(2)
 
-sample_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sample_data")
+@st.cache_data(show_spinner=False)
+def _build_sample_files():
+    """Generate sample production and stops DataFrames in memory."""
+    import io
+    import sys as _sys
+    _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import random, numpy as _np
+    from datetime import datetime, timedelta
+    from sample_data.generate_samples import (
+        LINES, generate_stops_for_order, generate_order,
+    )
+    random.seed(42); _np.random.seed(42)
+    START = datetime(2024, 1, 1); N_DAYS = 14
+    prod_rows, all_stops, order_counter = [], [], 1
+    for day_off in range(N_DAYS):
+        day_start = START + timedelta(days=day_off)
+        for line, cfg in LINES.items():
+            cursor = day_start + timedelta(hours=random.uniform(0, 6))
+            for _ in range(random.randint(2, 4)):
+                o_start = cursor
+                o_end   = o_start + timedelta(hours=random.uniform(3, 10))
+                if o_end > day_start + timedelta(days=2): break
+                target_stop = (o_end - o_start).total_seconds() / 60 * (1 - cfg["avail"])
+                target_stop = max(target_stop + _np.random.normal(0, 10), 0)
+                stops = generate_stops_for_order(line, cfg, o_start, o_end, target_stop)
+                actual_stop = sum((s["stop_end"]-s["stop_start"]).total_seconds()/60 for s in stops)
+                prod_rows.append(generate_order(f"ORD-{order_counter:04d}", line, cfg, o_start, o_end, actual_stop))
+                all_stops.extend(stops)
+                order_counter += 1
+                cursor = o_end + timedelta(hours=random.uniform(0, 3))
 
-prod_path  = os.path.join(sample_dir, "sample_production.xlsx")
-stops_path = os.path.join(sample_dir, "sample_stops.xlsx")
+    prod_df  = pd.DataFrame(prod_rows)
+    stops_df = pd.DataFrame(all_stops)
 
-if os.path.exists(prod_path):
-    with open(prod_path, "rb") as f:
-        col_a.download_button("⬇ Download sample_production.xlsx", f, "sample_production.xlsx",
-                              mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    prod_buf = io.BytesIO()
+    stops_buf = io.BytesIO()
+    prod_df.to_excel(prod_buf,  index=False, engine="openpyxl")
+    stops_df.to_excel(stops_buf, index=False, engine="openpyxl")
+    prod_buf.seek(0); stops_buf.seek(0)
+    return prod_buf.getvalue(), stops_buf.getvalue()
 
-if os.path.exists(stops_path):
-    with open(stops_path, "rb") as f:
-        col_b.download_button("⬇ Download sample_stops.xlsx", f, "sample_stops.xlsx",
-                              mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+if col_a.button("⬇ Generate & Download sample_production.xlsx"):
+    with st.spinner("Generating sample data…"):
+        prod_bytes, _ = _build_sample_files()
+    col_a.download_button(
+        "⬇ Click here to download", prod_bytes,
+        "sample_production.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
 
-if not (os.path.exists(prod_path) and os.path.exists(stops_path)):
-    st.info("Run `python sample_data/generate_samples.py` from the oee_app folder to create sample files.")
+if col_b.button("⬇ Generate & Download sample_stops.xlsx"):
+    with st.spinner("Generating sample data…"):
+        _, stops_bytes = _build_sample_files()
+    col_b.download_button(
+        "⬇ Click here to download", stops_bytes,
+        "sample_stops.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )

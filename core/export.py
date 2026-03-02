@@ -80,6 +80,25 @@ def export_excel(metrics_df: pd.DataFrame, stops_df: pd.DataFrame | None, benchm
 
 # ── PDF export ────────────────────────────────────────────────────────────────
 
+def _safe(text: str) -> str:
+    """Replace Unicode characters that FPDF's core fonts cannot encode."""
+    replacements = {
+        "\u2013": "-", "\u2014": "-",   # en-dash, em-dash
+        "\u2019": "'", "\u2018": "'",   # curly quotes
+        "\u201c": '"', "\u201d": '"',   # curly double quotes
+        "\u2265": ">=", "\u2264": "<=", # >= <=
+        "\u00d7": "x",                  # multiplication sign
+        "\u2192": "->",                 # right arrow
+        "\u00b0": " deg",               # degree sign
+        "\u00e9": "e", "\u00e8": "e",   # accented e
+        "\u00fc": "u", "\u00f6": "o", "\u00e4": "a",  # umlauts
+    }
+    for src, dst in replacements.items():
+        text = text.replace(src, dst)
+    # Strip anything still outside Latin-1
+    return text.encode("latin-1", errors="replace").decode("latin-1")
+
+
 def export_pdf(metrics_df: pd.DataFrame, industry: str, benchmark: dict) -> io.BytesIO:
     pdf = FPDF()
     pdf.set_auto_page_break(auto=True, margin=15)
@@ -89,7 +108,7 @@ def export_pdf(metrics_df: pd.DataFrame, industry: str, benchmark: dict) -> io.B
     pdf.set_font("Helvetica", style="B", size=18)
     pdf.cell(0, 12, "OEE & TEEP Summary Report", ln=True, align="C")
     pdf.set_font("Helvetica", size=11)
-    pdf.cell(0, 7, f"Industry: {industry}", ln=True, align="C")
+    pdf.cell(0, 7, _safe(f"Industry: {industry}"), ln=True, align="C")
     pdf.ln(4)
 
     # Overall KPIs
@@ -118,12 +137,12 @@ def export_pdf(metrics_df: pd.DataFrame, industry: str, benchmark: dict) -> io.B
             continue
         val = metrics_df[col].mean() * 100
         target = benchmark.get(bm_key) if bm_key else None
-        gap = f"{val - target:+.1f} pp" if target is not None else "–"
-        target_str = f"{target}%" if target is not None else "–"
-        pdf.cell(55, 7, label, border=1)
+        gap = f"{val - target:+.1f} pp" if target is not None else "N/A"
+        target_str = f"{target}%" if target is not None else "N/A"
+        pdf.cell(55, 7, _safe(label), border=1)
         pdf.cell(35, 7, f"{val:.1f}%", border=1)
-        pdf.cell(35, 7, target_str, border=1)
-        pdf.cell(35, 7, gap, border=1)
+        pdf.cell(35, 7, _safe(target_str), border=1)
+        pdf.cell(35, 7, _safe(gap), border=1)
         pdf.ln()
 
     pdf.ln(6)
@@ -139,7 +158,7 @@ def export_pdf(metrics_df: pd.DataFrame, industry: str, benchmark: dict) -> io.B
     pdf.ln()
 
     for line, g in metrics_df.groupby("line"):
-        pdf.cell(40, 7, str(line), border=1)
+        pdf.cell(40, 7, _safe(str(line)), border=1)
         for col in ["oee", "availability", "performance", "quality", "teep"]:
             v = g[col].mean() * 100 if col in g.columns else 0
             pdf.cell(25, 7, f"{v:.1f}%", border=1)
@@ -152,7 +171,7 @@ def export_pdf(metrics_df: pd.DataFrame, industry: str, benchmark: dict) -> io.B
     pdf.set_font("Helvetica", style="B", size=11)
     pdf.cell(0, 8, "Industry Notes", ln=True)
     pdf.set_font("Helvetica", size=10)
-    pdf.multi_cell(0, 6, benchmark.get("notes", ""))
+    pdf.multi_cell(0, 6, _safe(benchmark.get("notes", "")))
 
     buf = io.BytesIO(pdf.output())
     buf.seek(0)
