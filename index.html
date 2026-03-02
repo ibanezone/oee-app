@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏭 OEE & TEEP Calculator</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;display:flex;min-height:100vh}
+#sidebar{width:220px;min-height:100vh;background:#1a1a2e;color:#fff;display:flex;flex-direction:column;position:fixed;top:0;left:0;z-index:100}
+.sidebar-logo{padding:22px 20px;font-size:17px;font-weight:700;border-bottom:1px solid rgba(255,255,255,.1)}
+.nav-item{padding:13px 20px;cursor:pointer;color:rgba(255,255,255,.65);display:flex;align-items:center;gap:10px;text-decoration:none;transition:.2s;font-size:13.5px;border-left:3px solid transparent}
+.nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav-item.active{background:rgba(52,152,219,.18);color:#3498db;border-left-color:#3498db}
+.sidebar-footer{margin-top:auto;padding:18px 20px;font-size:11px;color:rgba(255,255,255,.3);line-height:1.5}
+#main{margin-left:220px;flex:1}
+.page{display:none;padding:30px}
+.page.active{display:block}
+.page-header{margin-bottom:26px}
+.page-header h1{font-size:24px;color:#1a1a2e;margin-bottom:3px}
+.page-header p{color:#666;font-size:13px}
+.card{background:#fff;border-radius:12px;padding:22px;box-shadow:0 2px 8px rgba(0,0,0,.07);margin-bottom:22px}
+.card-title{font-size:15px;font-weight:600;color:#2c3e50;margin-bottom:14px}
+.kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:22px}
+.kpi-card{background:#fff;border-radius:12px;padding:18px 14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.07);border-top:4px solid #ddd}
+.kpi-card.green{border-top-color:#2ecc71}
+.kpi-card.yellow{border-top-color:#f39c12}
+.kpi-card.orange{border-top-color:#e67e22}
+.kpi-card.red{border-top-color:#e74c3c}
+.kpi-card.blue{border-top-color:#3498db}
+.kpi-label{font-size:11px;color:#888;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.kpi-value{font-size:30px;font-weight:700;color:#2c3e50;margin:6px 0 3px}
+.kpi-sub{font-size:11px;color:#aaa}
+.upload-zone{border:2px dashed #cbd5e0;border-radius:10px;padding:36px;text-align:center;cursor:pointer;transition:.2s;background:#f8fafc}
+.upload-zone:hover,.upload-zone.drag-over{border-color:#3498db;background:#ebf8ff}
+.upload-zone.has-file{border-color:#2ecc71;background:#f0fff4}
+.upload-icon{font-size:36px;margin-bottom:10px}
+.upload-title{font-size:15px;font-weight:600;color:#4a5568;margin-bottom:4px}
+.upload-sub{font-size:12px;color:#888}
+.mapping-table{width:100%;border-collapse:collapse;font-size:13px}
+.mapping-table th{background:#f7fafc;padding:9px 11px;text-align:left;font-weight:600;color:#4a5568;border-bottom:2px solid #e2e8f0}
+.mapping-table td{padding:7px 11px;border-bottom:1px solid #e2e8f0;vertical-align:middle}
+.mapping-table select{width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:6px;font-size:12px;color:#4a5568}
+.req{background:#fed7d7;color:#c53030;padding:2px 5px;border-radius:4px;font-size:10px;font-weight:700;margin-left:4px}
+.alert{padding:11px 15px;border-radius:8px;margin-bottom:10px;font-size:13px}
+.alert-success{background:#f0fff4;border:1px solid #9ae6b4;color:#276749}
+.alert-warning{background:#fffbf0;border:1px solid #fbd38d;color:#744210}
+.alert-error{background:#fff5f5;border:1px solid #feb2b2;color:#742a2a}
+.alert-info{background:#ebf8ff;border:1px solid #90cdf4;color:#2a4365}
+.btn{padding:9px 18px;border:none;border-radius:8px;cursor:pointer;font-size:13.5px;font-weight:600;transition:.2s}
+.btn-primary{background:#3498db;color:#fff}
+.btn-primary:hover{background:#2980b9}
+.btn-success{background:#2ecc71;color:#fff}
+.btn-success:hover{background:#27ae60}
+.btn-outline{background:#fff;color:#3498db;border:2px solid #3498db}
+.tab-bar{display:flex;gap:2px;border-bottom:2px solid #e2e8f0;margin-bottom:20px;flex-wrap:wrap}
+.tab-btn{padding:9px 14px;border:none;background:none;cursor:pointer;font-size:12.5px;color:#666;border-bottom:2px solid transparent;margin-bottom:-2px;transition:.2s}
+.tab-btn:hover{color:#3498db}
+.tab-btn.active{color:#3498db;border-bottom-color:#3498db;font-weight:600}
+.tab-content{display:none}
+.tab-content.active{display:block}
+.data-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.data-table th{background:#f7fafc;padding:9px 10px;text-align:left;font-weight:600;color:#4a5568;border-bottom:2px solid #e2e8f0;position:sticky;top:0}
+.data-table td{padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#4a5568}
+.data-table tr:hover td{background:#fafbfc}
+.table-wrap{overflow-x:auto;max-height:420px;overflow-y:auto}
+.badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.badge-green{background:#c6f6d5;color:#276749}
+.badge-yellow{background:#fefcbf;color:#744210}
+.badge-red{background:#fed7d7;color:#742a2a}
+.badge-blue{background:#bee3f8;color:#2a4365}
+.col-2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.col-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+.form-select{padding:8px 11px;border:1px solid #cbd5e0;border-radius:8px;font-size:13px;color:#4a5568;width:100%}
+.empty-state{text-align:center;padding:60px 20px;color:#a0aec0}
+.empty-state-icon{font-size:48px;margin-bottom:14px}
+.empty-state-title{font-size:17px;font-weight:600;margin-bottom:6px;color:#718096}
+.info-box{background:#ebf8ff;border-left:4px solid #3498db;padding:14px;border-radius:0 8px 8px 0;margin-bottom:14px;font-size:13px;color:#2a4365}
+.rec-card{border-left:4px solid #e74c3c;background:#fff5f5;border-radius:0 8px 8px 0;padding:16px;margin-bottom:14px}
+.rec-card.yellow{border-left-color:#f39c12;background:#fffbf0}
+.rec-card.green{border-left-color:#2ecc71;background:#f0fff4}
+.rec-title{font-weight:700;font-size:14px;margin-bottom:8px}
+.rec-body{font-size:13px;color:#4a5568;line-height:1.7}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:#cbd5e0;border-radius:3px}
+</style>
+</head>
+<body>
+
+<nav id="sidebar">
+  <div class="sidebar-logo">🏭 OEE &amp; TEEP</div>
+  <a class="nav-item active" onclick="showPage('upload')"><span>📤</span><span>Upload</span></a>
+  <a class="nav-item" onclick="showPage('dashboard')"><span>📊</span><span>Dashboard</span></a>
+  <a class="nav-item" onclick="showPage('stops')"><span>🛑</span><span>Stop Analysis</span></a>
+  <a class="nav-item" onclick="showPage('shifts')"><span>📋</span><span>Shift Comparison</span></a>
+  <a class="nav-item" onclick="showPage('benchmark')"><span>🏭</span><span>Benchmark</span></a>
+  <div class="sidebar-footer">Requires internet to load charts (Plotly CDN)</div>
+</nav>
+
+<div id="main">
+
+<!-- ══════════════ PAGE: UPLOAD ══════════════ -->
+<div id="page-upload" class="page active">
+  <div class="page-header"><h1>📤 Data Upload & Configuration</h1><p>Upload your production CSV/Excel and optionally your stops/downtime data</p></div>
+
+  <div class="card">
+    <div class="card-title">Step 1 — Production Data</div>
+    <div class="upload-zone" id="prod-zone"
+         onclick="document.getElementById('prod-input').click()"
+         ondragover="ev(event)" ondrop="drop(event,'prod')">
+      <div class="upload-icon">📊</div>
+      <div class="upload-title" id="prod-zone-title">Upload Production CSV or Excel</div>
+      <div class="upload-sub">Click to browse or drag &amp; drop</div>
+    </div>
+    <input type="file" id="prod-input" accept=".csv,.xlsx,.xls" style="display:none" onchange="loadFile(event,'prod')">
+    <div id="prod-mapping" style="display:none;margin-top:16px">
+      <div class="card-title" style="margin-bottom:6px">Column Mapping — Production</div>
+      <p style="font-size:12px;color:#666;margin-bottom:10px">Auto-detected. Correct any wrong mappings before processing.</p>
+      <div id="prod-mapping-table"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Step 2 — Stops Data <span style="font-weight:400;color:#888">(optional)</span></div>
+    <div class="upload-zone" id="stops-zone"
+         onclick="document.getElementById('stops-input').click()"
+         ondragover="ev(event)" ondrop="drop(event,'stops')">
+      <div class="upload-icon">🛑</div>
+      <div class="upload-title" id="stops-zone-title">Upload Stops / Downtime CSV or Excel</div>
+      <div class="upload-sub">Click to browse or drag &amp; drop</div>
+    </div>
+    <input type="file" id="stops-input" accept=".csv,.xlsx,.xls" style="display:none" onchange="loadFile(event,'stops')">
+    <div id="stops-mapping" style="display:none;margin-top:16px">
+      <div class="card-title" style="margin-bottom:6px">Column Mapping — Stops</div>
+      <div id="stops-mapping-table"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Step 3 — Industry & Configuration</div>
+    <div class="col-2">
+      <div>
+        <label style="font-size:13px;font-weight:600;display:block;margin-bottom:7px">Industry (for benchmarks)</label>
+        <select class="form-select" id="industry-select"></select>
+        <p id="industry-note" style="font-size:12px;color:#666;margin-top:6px"></p>
+      </div>
+      <div>
+        <label style="font-size:13px;font-weight:600;display:block;margin-bottom:7px">Calendar minutes/day per line (default 1440 = 24 h)</label>
+        <input type="number" id="cal-minutes" value="1440" min="480" max="1440" class="form-select">
+      </div>
+    </div>
+  </div>
+
+  <div id="upload-msgs"></div>
+  <button class="btn btn-primary" id="process-btn" onclick="processData()" style="font-size:15px;padding:13px 30px">▶ Process Data</button>
+
+  <div class="card" style="margin-top:22px;background:#f8fafc">
+    <div class="card-title">🧪 Testing with Sample Data</div>
+    <p style="font-size:13px;color:#555;line-height:1.8">
+      Sample files are in <code>oee_app/sample_data/</code><br>
+      • Upload <strong>sample_production.xlsx</strong> as production data<br>
+      • Upload <strong>sample_stops.xlsx</strong> as stops data<br>
+      • Select <strong>Automotive</strong> as industry<br>
+      • Column names will auto-detect correctly
+    </p>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: DASHBOARD ══════════════ -->
+<div id="page-dashboard" class="page">
+  <div class="page-header"><h1>📊 OEE / TEEP / OOE Dashboard</h1><p id="dash-subtitle"></p></div>
+  <div id="no-data-dash" class="empty-state"><div class="empty-state-icon">📊</div><div class="empty-state-title">No data loaded</div><p>Go to Upload first.</p></div>
+  <div id="dash-content" style="display:none">
+    <div class="kpi-grid" id="kpi-cards"></div>
+    <div class="card">
+      <div class="card-title">Benchmark Comparison</div>
+      <div class="col-2">
+        <div id="bm-bullets"></div>
+        <div id="bm-gap"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="tab-bar" id="chart-tabs">
+        <button class="tab-btn active" onclick="switchTab('oee-line',this)">OEE by Line</button>
+        <button class="tab-btn" onclick="switchTab('oee-shift',this)">OEE by Shift</button>
+        <button class="tab-btn" onclick="switchTab('trend',this)">Trend</button>
+        <button class="tab-btn" onclick="switchTab('trio',this)">OEE/TEEP/OOE</button>
+        <button class="tab-btn" onclick="switchTab('waterfall',this)">Waterfall</button>
+        <button class="tab-btn" onclick="switchTab('six-losses',this)">Six Losses</button>
+        <button class="tab-btn" onclick="switchTab('pareto',this)">Pareto</button>
+        <button class="tab-btn" onclick="switchTab('heatmap',this)">Heatmap</button>
+      </div>
+      <div id="tab-oee-line"   class="tab-content active"><div id="plt-oee-line"   style="height:400px"></div></div>
+      <div id="tab-oee-shift"  class="tab-content"><div id="plt-oee-shift"  style="height:400px"></div></div>
+      <div id="tab-trend"      class="tab-content"><div id="plt-trend"      style="height:400px"></div></div>
+      <div id="tab-trio"       class="tab-content"><div id="plt-trio"       style="height:400px"></div></div>
+      <div id="tab-waterfall"  class="tab-content"><div id="plt-waterfall"  style="height:420px"></div></div>
+      <div id="tab-six-losses" class="tab-content"><div id="plt-six-losses" style="height:400px"></div></div>
+      <div id="tab-pareto"     class="tab-content"><div id="plt-pareto"     style="height:400px"></div></div>
+      <div id="tab-heatmap"    class="tab-content"><div id="plt-heatmap"    style="height:380px"></div></div>
+    </div>
+    <div class="card" style="display:flex;gap:12px">
+      <button class="btn btn-success" onclick="exportExcel()">📥 Download Excel Report</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: STOPS ══════════════ -->
+<div id="page-stops" class="page">
+  <div class="page-header"><h1>🛑 Stop Analysis</h1></div>
+  <div id="no-data-stops" class="empty-state"><div class="empty-state-icon">🛑</div><div class="empty-state-title">No data loaded</div><p>Load production data first, then add stops data for detailed analysis.</p></div>
+  <div id="stops-content" style="display:none">
+    <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr)" id="stops-kpis"></div>
+    <div class="col-2">
+      <div class="card"><div class="card-title">Pareto: Stop Reasons</div><div id="plt-pareto2" style="height:340px"></div></div>
+      <div class="card"><div class="card-title">Frequency vs Duration</div><div id="plt-scatter" style="height:340px"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">All Stop Events</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <select class="form-select" id="fl-line" onchange="renderStopTable()" style="width:auto;min-width:140px"><option value="">All Lines</option></select>
+        <select class="form-select" id="fl-type" onchange="renderStopTable()" style="width:auto;min-width:140px">
+          <option value="">All Types</option><option value="planned">Planned</option><option value="unplanned">Unplanned</option>
+        </select>
+        <select class="form-select" id="fl-cat" onchange="renderStopTable()" style="width:auto;min-width:160px"><option value="">All Categories</option></select>
+      </div>
+      <div class="table-wrap" id="stops-tbl"></div>
+    </div>
+    <div class="card"><div class="card-title">Summary by Category</div><div class="table-wrap" id="cat-summary-tbl"></div></div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: SHIFTS ══════════════ -->
+<div id="page-shifts" class="page">
+  <div class="page-header"><h1>📋 Shift & Line Comparison</h1></div>
+  <div id="no-data-shifts" class="empty-state"><div class="empty-state-icon">📋</div><div class="empty-state-title">No data loaded</div></div>
+  <div id="shifts-content" style="display:none">
+    <div class="col-2">
+      <div class="card"><div class="card-title">By Shift</div><div class="table-wrap" id="shift-tbl"></div><div id="shift-insight" style="margin-top:12px;font-size:13px;color:#555"></div></div>
+      <div class="card"><div class="card-title">By Line</div><div class="table-wrap" id="line-tbl"></div><div id="line-insight" style="margin-top:12px;font-size:13px;color:#555"></div></div>
+    </div>
+    <div class="card"><div class="card-title">OEE Components by Shift</div><div id="plt-shift-bars" style="height:360px"></div></div>
+    <div class="card"><div class="card-title">OEE Components by Line</div><div id="plt-line-bars" style="height:360px"></div></div>
+    <div class="card"><div class="card-title">OEE Heatmap: Shift × Line</div><div id="plt-sl-heat" style="height:300px"></div></div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: BENCHMARK ══════════════ -->
+<div id="page-benchmark" class="page">
+  <div class="page-header"><h1>🏭 Benchmark Report & Improvement Roadmap</h1></div>
+  <div id="no-data-bm" class="empty-state"><div class="empty-state-icon">🏭</div><div class="empty-state-title">No data loaded</div></div>
+  <div id="bm-content" style="display:none">
+    <div class="card" style="display:flex;align-items:center;gap:16px;padding:16px 22px">
+      <span style="font-weight:600;font-size:13px">Compare against:</span>
+      <select class="form-select" id="bm-industry" onchange="renderBenchmarkPage()" style="max-width:280px"></select>
+    </div>
+    <div class="card"><div class="card-title" id="bm-tbl-title">Performance vs Industry</div><div class="table-wrap" id="bm-full-tbl"></div></div>
+    <div class="card"><div class="card-title">Visual Gap Analysis</div><div id="plt-gap" style="height:380px"></div></div>
+    <div class="card"><div class="card-title">🎯 Prioritized Improvement Recommendations</div><div id="recommendations"></div></div>
+    <div class="card"><div class="card-title">📈 TEEP Opportunity: Extra Shift Scenarios</div><div class="table-wrap" id="teep-scenarios"></div></div>
+    <div class="card" style="display:flex;gap:12px"><button class="btn btn-success" onclick="exportExcel()">📥 Download Excel Report</button></div>
+  </div>
+</div>
+
+</div><!-- #main -->
+
+<script>
+// ════════════════════════════════════════════════════════════
+// CONSTANTS
+// ════════════════════════════════════════════════════════════
+const BM = {
+  "Automotive":{"oee_world_class":85,"oee_good":75,"oee_average":65,"oee_poor":50,"availability_target":90,"performance_target":95,"quality_target":99,"teep_world_class":60,"teep_average":40,"notes":"Toyota lean benchmark: 85%+. Industry avg ~65-75%."},
+  "Food & Beverage":{"oee_world_class":85,"oee_good":75,"oee_average":65,"oee_poor":45,"availability_target":90,"performance_target":92,"quality_target":98,"teep_world_class":55,"teep_average":35,"notes":"Nestlé world-class lines reach 80-85%. High cleaning/CIP time reduces availability."},
+  "Pharmaceuticals":{"oee_world_class":70,"oee_good":60,"oee_average":50,"oee_poor":35,"availability_target":80,"performance_target":90,"quality_target":99,"teep_world_class":45,"teep_average":25,"notes":"Regulatory cleaning/validation means 70% is world-class here."},
+  "Electronics & Semiconductor":{"oee_world_class":85,"oee_good":78,"oee_average":70,"oee_poor":55,"availability_target":92,"performance_target":95,"quality_target":98,"teep_world_class":65,"teep_average":45,"notes":"Foxconn digital transformation benchmark: 85%+."},
+  "Medical Devices":{"oee_world_class":82,"oee_good":75,"oee_average":68,"oee_poor":50,"availability_target":88,"performance_target":93,"quality_target":99,"teep_world_class":58,"teep_average":40,"notes":"Highest performing regulated industry. Strict QC drives quality scores up."},
+  "Aerospace & Defense":{"oee_world_class":75,"oee_good":65,"oee_average":55,"oee_poor":40,"availability_target":82,"performance_target":88,"quality_target":98,"teep_world_class":50,"teep_average":30,"notes":"High-mix low-volume. Complex setups reduce OEE significantly."},
+  "Discrete / General Manufacturing":{"oee_world_class":85,"oee_good":70,"oee_average":60,"oee_poor":45,"availability_target":90,"performance_target":95,"quality_target":99,"teep_world_class":55,"teep_average":35,"notes":"General benchmark. Global average hovers at 55-60% (Evocon 2024)."},
+  "Plastics & Rubber":{"oee_world_class":80,"oee_good":68,"oee_average":58,"oee_poor":42,"availability_target":88,"performance_target":92,"quality_target":97,"teep_world_class":52,"teep_average":33,"notes":"Material variability and mold changeovers are main loss drivers."},
+  "Chemical / Process Industry":{"oee_world_class":92,"oee_good":85,"oee_average":75,"oee_poor":60,"availability_target":95,"performance_target":97,"quality_target":99,"teep_world_class":75,"teep_average":55,"notes":"Continuous processes run 24/7 with minimal stops. Highest OEE potential."}
+};
+
+const PROD_ALIASES = {
+  line:["line","machine","equipment","production_line","line_name","asset","cell"],
+  shift:["shift","shift_name","shift_type","turn"],
+  date:["date","production_date","day","work_date"],
+  shift_start:["shift_start","start_time","start_datetime","shift_begin","start"],
+  shift_end:["shift_end","end_time","end_datetime","shift_finish","end"],
+  planned_production_time_min:["planned_production_time_min","ppt","planned_time","planned_minutes","available_time","net_available_time"],
+  total_units_produced:["total_units_produced","total_units","units_produced","total_parts","production_count"],
+  good_units:["good_units","good_parts","accepted_units","ok_units","pass_units"],
+  ideal_cycle_time_sec:["ideal_cycle_time_sec","ict","cycle_time_sec","ideal_cycle_time","theoretical_cycle_time"],
+  total_calendar_minutes:["total_calendar_minutes","calendar_time","calendar_minutes"]
+};
+
+const STOP_ALIASES = {
+  line:["line","machine","equipment","production_line"],
+  date:["date","stop_date","production_date","day"],
+  shift:["shift","shift_name","turn"],
+  stop_start:["stop_start","start_time","downtime_start","fault_start","start"],
+  stop_end:["stop_end","end_time","downtime_end","fault_end","end"],
+  stop_type:["stop_type","type","planned_unplanned","downtime_type"],
+  stop_category:["stop_category","category","loss_category"],
+  stop_reason:["stop_reason","reason","description","fault_reason"]
+};
+
+const REQUIRED_PROD = ["line","shift","date","total_units_produced","good_units","ideal_cycle_time_sec"];
+const REQUIRED_STOPS = ["line","date","shift","stop_start","stop_end","stop_type"];
+
+const SHIFT_ORDER = ["Morning","Afternoon","Night","Shift 1","Shift 2","Shift 3"];
+const DAY_ORDER = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
+const CAT_TO_LOSS = {
+  "breakdown":"Unplanned Stops","unplanned downtime":"Unplanned Stops","material shortage":"Unplanned Stops",
+  "changeover":"Planned Stops","scheduled maintenance":"Planned Stops","quality check":"Planned Stops","planned maintenance":"Planned Stops",
+  "small stop":"Small Stops","small stops":"Small Stops",
+  "reduced speed":"Reduced Speed",
+  "production rejects":"Production Rejects","startup rejects":"Startup Rejects"
+};
+
+const LOSS_COLORS = {
+  "Unplanned Stops":"#e74c3c","Planned Stops":"#e67e22","Small Stops":"#f39c12",
+  "Reduced Speed":"#f1c40f","Production Rejects":"#9b59b6","Startup Rejects":"#8e44ad"
+};
+
+// ════════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════════
+const state = {
+  prodRaw:[], stopsRaw:[],
+  prodCols:[], stopsCols:[],
+  metricsData:[], stopsData:[],
+  industry:"Automotive", calMin:1440
+};
+const rendered = new Set();
+
+// ════════════════════════════════════════════════════════════
+// UTILITIES
+// ════════════════════════════════════════════════════════════
+function normDate(v){
+  if(!v && v!==0) return null;
+  if(v instanceof Date) return isNaN(v)?null:v;
+  if(typeof v==="number"){const d=new Date((v-25569)*86400*1000);return isNaN(d)?null:d;}
+  const d=new Date(v); return isNaN(d)?null:d;
+}
+function toDS(v){
+  const d=normDate(v); if(!d) return "";
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function fmtDT(v){
+  const d=normDate(v); if(!d) return "";
+  return toDS(d)+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+}
+function p(v,dec=1){return(v*100).toFixed(dec)+"%";}
+function f(v,dec=1){return v!=null?(+v).toFixed(dec):"—";}
+function sum(arr,key){return arr.reduce((s,r)=>s+(+r[key]||0),0);}
+function grp(arr,fn){return arr.reduce((g,r)=>{const k=typeof fn==="function"?fn(r):r[fn];(g[k]=g[k]||[]).push(r);return g;},{});}
+function uniq(arr,key){return [...new Set(arr.map(r=>r[key]).filter(Boolean))];}
+function oeeClr(pct,bm){if(pct>=bm.oee_world_class)return"green";if(pct>=bm.oee_good)return"yellow";if(pct>=bm.oee_poor)return"orange";return"red";}
+function hexClr(pct,bm){const c=oeeClr(pct,bm);return{green:"#2ecc71",yellow:"#f39c12",orange:"#e67e22",red:"#e74c3c"}[c];}
+function bmNote(bm){document.getElementById("industry-note").textContent=bm.notes;}
+
+// ════════════════════════════════════════════════════════════
+// FILE PARSING
+// ════════════════════════════════════════════════════════════
+function ev(e){e.preventDefault();e.currentTarget.classList.add("drag-over");}
+function drop(e,type){e.preventDefault();e.currentTarget.classList.remove("drag-over");const f=e.dataTransfer.files[0];if(f)readFile(f,type);}
+function loadFile(e,type){const f=e.target.files[0];if(f)readFile(f,type);}
+
+function readFile(file,type){
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const data=new Uint8Array(ev.target.result);
+      const wb=XLSX.read(data,{type:"array",cellDates:true});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{raw:true,defval:null});
+      const cols=rows.length?Object.keys(rows[0]):[];
+      if(type==="prod"){state.prodRaw=rows;state.prodCols=cols;showMapping("prod",cols,PROD_ALIASES,REQUIRED_PROD);document.getElementById("prod-zone").classList.add("has-file");document.getElementById("prod-zone-title").textContent="✅ "+file.name+" ("+rows.length+" rows)";}
+      else{state.stopsRaw=rows;state.stopsCols=cols;showMapping("stops",cols,STOP_ALIASES,REQUIRED_STOPS);document.getElementById("stops-zone").classList.add("has-file");document.getElementById("stops-zone-title").textContent="✅ "+file.name+" ("+rows.length+" rows)";}
+    }catch(err){alert("Error reading file: "+err.message);}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ════════════════════════════════════════════════════════════
+// COLUMN MAPPING
+// ════════════════════════════════════════════════════════════
+function autoDetect(fileCols,aliases){
+  const fcn=fileCols.map(c=>c.toLowerCase().replace(/[\s_]/g,""));
+  const res={};
+  for(const[exp,al] of Object.entries(aliases)){
+    let match=null;
+    for(const a of al){
+      const an=a.toLowerCase().replace(/[\s_]/g,"");
+      const i=fcn.findIndex(c=>c===an||c.includes(an)||an.includes(c));
+      if(i!==-1){match=fileCols[i];break;}
+    }
+    res[exp]=match;
+  }
+  return res;
+}
+
+function showMapping(type,cols,aliases,required){
+  const detected=autoDetect(cols,aliases);
+  const container=document.getElementById(type+"-mapping");
+  const tableDiv=document.getElementById(type+"-mapping-table");
+  const opts=["",...cols].map(c=>`<option value="${c}">${c||"— not mapped —"}</option>`).join("");
+
+  let html='<table class="mapping-table"><thead><tr><th>Expected Column</th><th>Auto-Detected</th><th>Select / Override</th></tr></thead><tbody>';
+  for(const[exp,al] of Object.entries(aliases)){
+    const det=detected[exp]||"";
+    const isReq=required.includes(exp);
+    const sel=opts.replace(`value="${det}"`,`value="${det}" selected`);
+    html+=`<tr><td>${exp}${isReq?'<span class="req">required</span>':''}</td><td style="color:${det?"#27ae60":"#999"}">${det||"not found"}</td><td><select id="map_${type}_${exp}">${sel}</select></td></tr>`;
+  }
+  html+="</tbody></table>";
+  tableDiv.innerHTML=html;
+  container.style.display="block";
+}
+
+function readMapping(type,aliases){
+  const m={};
+  for(const exp of Object.keys(aliases)){
+    const el=document.getElementById("map_"+type+"_"+exp);
+    if(el&&el.value) m[exp]=el.value;
+  }
+  return m;
+}
+
+function applyMap(rows,mapping){
+  return rows.map(r=>{
+    const out={};
+    for(const[exp,src] of Object.entries(mapping)) out[exp]=r[src];
+    // keep original cols too
+    for(const[k,v] of Object.entries(r)) if(!Object.values(mapping).includes(k)) out[k]=v;
+    return out;
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+// METRICS CALCULATION
+// ════════════════════════════════════════════════════════════
+function processData(){
+  const msgs=document.getElementById("upload-msgs");
+  msgs.innerHTML="";
+  if(!state.prodRaw.length){msgs.innerHTML='<div class="alert alert-error">Please upload a production file first.</div>';return;}
+
+  const pm=readMapping("prod",PROD_ALIASES);
+  const missing=REQUIRED_PROD.filter(c=>!pm[c]);
+  if(missing.length){
+    msgs.innerHTML=`<div class="alert alert-error">Map these required columns first: ${missing.join(", ")}</div>`;
+    return;
+  }
+
+  let prod=applyMap(state.prodRaw,pm);
+
+  // calc PPT from shift times if missing
+  prod=prod.map(r=>{
+    if(!r.planned_production_time_min && r.shift_start && r.shift_end){
+      const s=normDate(r.shift_start),e=normDate(r.shift_end);
+      if(s&&e) r.planned_production_time_min=(e-s)/60000;
+    }
+    if(!r.total_calendar_minutes) r.total_calendar_minutes=+document.getElementById("cal-minutes").value||1440;
+    r.planned_production_time_min=+r.planned_production_time_min||0;
+    r.total_units_produced=+r.total_units_produced||0;
+    r.good_units=+r.good_units||0;
+    r.ideal_cycle_time_sec=+r.ideal_cycle_time_sec||0;
+    r.total_calendar_minutes=+r.total_calendar_minutes||1440;
+    r.date=normDate(r.date);
+    return r;
+  });
+
+  // Stops
+  let stops=[];
+  if(state.stopsRaw.length){
+    const sm=readMapping("stops",STOP_ALIASES);
+    stops=applyMap(state.stopsRaw,sm).map(s=>{
+      s.stop_start=normDate(s.stop_start);
+      s.stop_end=normDate(s.stop_end);
+      s.date=normDate(s.date)||normDate(s.stop_start);
+      s.durationMin=s.stop_start&&s.stop_end?(s.stop_end-s.stop_start)/60000:0;
+      s.durationMin=Math.max(s.durationMin,0);
+      return s;
+    }).filter(s=>s.durationMin>0);
+  }
+
+  // Build stop lookup by line|date|shift
+  const stopLookup={};
+  for(const s of stops){
+    const k=`${s.line}|${toDS(s.date)}|${s.shift}`;
+    (stopLookup[k]=stopLookup[k]||[]).push(s);
+  }
+
+  // Calculate metrics per row
+  const metrics=prod.map(r=>{
+    const k=`${r.line}|${toDS(r.date)}|${r.shift}`;
+    const rowStops=stopLookup[k]||[];
+    let totalStop=0,plannedStop=0,unplannedStop=0;
+    for(const s of rowStops){
+      totalStop+=s.durationMin;
+      if((s.stop_type||"").toLowerCase()==="planned") plannedStop+=s.durationMin;
+      else unplannedStop+=s.durationMin;
+    }
+
+    const ppt=r.planned_production_time_min;
+    const runTime=Math.max(ppt-totalStop,0);
+    const totalU=r.total_units_produced, goodU=r.good_units, ict=r.ideal_cycle_time_sec, calMin=r.total_calendar_minutes;
+
+    const avail=ppt>0?runTime/ppt:0;
+    const prodSec=totalU*ict;
+    const perfRaw=runTime>0?prodSec/(runTime*60):0;
+    const perf=Math.min(perfRaw,1);
+    const qual=totalU>0?Math.min(goodU/totalU,1):0;
+    const oee=avail*perf*qual;
+    const util=calMin>0?Math.min(ppt/calMin,1):0;
+    const teep=oee*util;
+
+    let opTime=ppt;
+    if(r.shift_start&&r.shift_end){const d=(normDate(r.shift_end)-normDate(r.shift_start))/60000;if(d>0)opTime=d;}
+    const ooeAvail=opTime>0?Math.min(runTime/opTime,1):0;
+    const ooe=ooeAvail*perf*qual;
+
+    const schedLoss=calMin-ppt;
+    const perfLoss=runTime*(1-perf);
+    const qualLoss=runTime*perf*(1-qual);
+    const fullyProd=runTime*perf*qual;
+
+    return {
+      ...r,
+      totalStop,plannedStop,unplannedStop,runTime,opTime,
+      avail,perf,perfRaw,qual,oee,util,teep,ooe,
+      prodSec,schedLoss,perfLoss,qualLoss,fullyProd,
+      flagPerf:perfRaw>1,flagGood:goodU>totalU
+    };
+  });
+
+  state.metricsData=metrics;
+  state.stopsData=stops;
+  state.industry=document.getElementById("industry-select").value;
+  state.calMin=+document.getElementById("cal-minutes").value||1440;
+  rendered.clear();
+
+  // Validation
+  const warns=[], errs=[];
+  const badGood=metrics.filter(r=>r.flagGood).length;
+  if(badGood) errs.push(`${badGood} row(s) have good_units > total_units_produced`);
+  const highPerf=metrics.filter(r=>r.flagPerf).length;
+  if(highPerf) warns.push(`${highPerf} row(s) have Performance > 100% — check ideal_cycle_time_sec`);
+  const noStops=stops.filter(s=>s.stop_end<=s.stop_start).length;
+  if(noStops) errs.push(`${noStops} stop(s) have stop_end ≤ stop_start`);
+
+  let html=`<div class="alert alert-success">✅ Processed ${metrics.length} shift rows, ${stops.length} stop events.</div>`;
+  for(const e of errs) html+=`<div class="alert alert-error">❌ ${e}</div>`;
+  for(const w of warns) html+=`<div class="alert alert-warning">⚠️ ${w}</div>`;
+  msgs.innerHTML=html;
+}
+
+// Aggregation (weighted — not simple average)
+function aggOEE(rows){
+  const sumPPT=sum(rows,"planned_production_time_min");
+  const sumRun=sum(rows,"runTime");
+  const sumPS=sum(rows,"prodSec");
+  const sumGood=sum(rows,"good_units");
+  const sumTotal=sum(rows,"total_units_produced");
+  const sumCal=sum(rows,"total_calendar_minutes");
+  const sumOp=sum(rows,"opTime");
+  const sumStop=sum(rows,"totalStop");
+  const sumPStop=sum(rows,"plannedStop");
+  const sumUStop=sum(rows,"unplannedStop");
+  const sumPL=sum(rows,"perfLoss");
+  const sumQL=sum(rows,"qualLoss");
+  const sumFP=sum(rows,"fullyProd");
+  const sumSL=sum(rows,"schedLoss");
+
+  const avail=sumPPT>0?Math.min(sumRun/sumPPT,1):0;
+  const perf=sumRun>0?Math.min(sumPS/(sumRun*60),1):0;
+  const qual=sumTotal>0?Math.min(sumGood/sumTotal,1):0;
+  const oee=avail*perf*qual;
+  const util=sumCal>0?Math.min(sumPPT/sumCal,1):0;
+  const teep=oee*util;
+  const ooe=sumOp>0?Math.min(sumRun/sumOp,1)*perf*qual:0;
+
+  return{avail,perf,qual,oee,util,teep,ooe,
+    sumPPT,sumRun,sumPS,sumGood,sumTotal,sumCal,sumOp,
+    sumStop,sumPStop,sumUStop,sumPL,sumQL,sumFP,sumSL};
+}
+
+// ════════════════════════════════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════════════════════════════════
+function showPage(id){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(n=>n.classList.remove("active"));
+  document.getElementById("page-"+id).classList.add("active");
+  document.querySelector(`[onclick="showPage('${id}')"]`).classList.add("active");
+
+  if(!state.metricsData.length) return;
+
+  if(id==="dashboard") renderDashboard();
+  if(id==="stops")     renderStopPage();
+  if(id==="shifts")    renderShiftPage();
+  if(id==="benchmark") renderBenchmarkPage();
+}
+
+// ════════════════════════════════════════════════════════════
+// DASHBOARD
+// ════════════════════════════════════════════════════════════
+function renderDashboard(){
+  document.getElementById("no-data-dash").style.display="none";
+  document.getElementById("dash-content").style.display="block";
+  const bm=BM[state.industry];
+  const ov=aggOEE(state.metricsData);
+  const days=uniq(state.metricsData,"date").length;
+  const lines=uniq(state.metricsData,"line");
+  document.getElementById("dash-subtitle").textContent=`${lines.length} line(s) · ${days} day(s) · ${state.metricsData.length} shifts · Industry: ${state.industry}`;
+
+  // KPI cards
+  const kpiDefs=[
+    ["OEE",ov.oee,bm.oee_world_class,bm.oee_good,bm.oee_poor,`World class: ${bm.oee_world_class}%`],
+    ["Availability",ov.avail,bm.availability_target/100,bm.availability_target/100-0.05,bm.availability_target/100-0.15,`Target: ${bm.availability_target}%`],
+    ["Performance",ov.perf,bm.performance_target/100,bm.performance_target/100-0.05,bm.performance_target/100-0.15,`Target: ${bm.performance_target}%`],
+    ["Quality",ov.qual,bm.quality_target/100,bm.quality_target/100-0.01,bm.quality_target/100-0.05,`Target: ${bm.quality_target}%`],
+    ["TEEP",ov.teep,bm.teep_world_class/100,bm.teep_average/100+0.1,bm.teep_average/100,`World class: ${bm.teep_world_class}%`],
+    ["Utilization",ov.util,0.8,0.65,0.5,"PPT / Calendar time"]
+  ];
+  const kpiHTML=kpiDefs.map(([label,val,wc,good,poor,sub])=>{
+    const pctVal=val*100;
+    let cls="red";
+    if(pctVal>=wc*100)cls="green";
+    else if(pctVal>=good*100)cls="yellow";
+    else if(pctVal>=poor*100)cls="orange";
+    return`<div class="kpi-card ${cls}"><div class="kpi-label">${label}</div><div class="kpi-value">${p(val)}</div><div class="kpi-sub">${sub}</div></div>`;
+  }).join("");
+  document.getElementById("kpi-cards").innerHTML=kpiHTML;
+
+  // Benchmark bullets (simple progress bars)
+  const bullets=[
+    ["OEE",ov.oee,bm.oee_average,bm.oee_good,bm.oee_world_class],
+    ["Availability",ov.avail,bm.availability_target-10,bm.availability_target-2,bm.availability_target],
+    ["Performance",ov.perf,bm.performance_target-10,bm.performance_target-3,bm.performance_target],
+    ["Quality",ov.qual,bm.quality_target-5,bm.quality_target-1,bm.quality_target],
+    ["TEEP",ov.teep,bm.teep_average,bm.teep_average+10,bm.teep_world_class]
+  ];
+  let bHTML="";
+  for(const[label,val,avg,good,wc] of bullets){
+    const pv=val*100;
+    const color=pv>=wc?"#2ecc71":pv>=good?"#f39c12":"#e74c3c";
+    const barW=Math.min(pv,100);
+    bHTML+=`<div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span><b>${label}</b></span><span style="color:${color};font-weight:700">${pv.toFixed(1)}%</span></div>
+      <div style="background:#f0f0f0;border-radius:6px;height:18px;position:relative;overflow:visible">
+        <div style="width:${barW}%;background:${color};height:100%;border-radius:6px;transition:.5s"></div>
+        <div style="position:absolute;top:50%;left:${wc}%;transform:translate(-50%,-50%);width:2px;height:24px;background:#333;border-radius:1px" title="World class: ${wc}%"></div>
+      </div>
+      <div style="font-size:10px;color:#888;margin-top:2px">Industry avg: ${avg}% | Good: ${good}% | World class: ${wc}%</div>
+    </div>`;
+  }
+  document.getElementById("bm-bullets").innerHTML=bHTML;
+
+  // Gap panel
+  let gHTML="<div style='font-size:13px'><b>Gap to World Class</b><br><br>";
+  for(const[label,val,,,wc] of bullets){
+    const gap=(val*100-wc).toFixed(1);
+    const clr=gap>=0?"#27ae60":"#e74c3c";
+    const sign=gap>=0?"+":"";
+    gHTML+=`<div style="margin-bottom:8px;display:flex;justify-content:space-between"><span>${label}: ${(val*100).toFixed(1)}%</span><span style="color:${clr};font-weight:700">${sign}${gap} pp</span></div>`;
+  }
+  // Hidden factory
+  const extra=(1/ov.util-1)*100;
+  gHTML+=`<hr style="margin:12px 0"><div class="info-box" style="margin:0">🏭 <b>Hidden Factory</b><br>TEEP = ${p(ov.teep)}. If you ran 24/7 at current OEE (${p(ov.oee)}), you'd capture <b>${extra.toFixed(0)}% more</b> calendar time as productive output.</div>`;
+  gHTML+="</div>";
+  document.getElementById("bm-gap").innerHTML=gHTML;
+
+  // Render first chart tab
+  if(!rendered.has("oee-line")) renderChart("oee-line");
+}
+
+// ════════════════════════════════════════════════════════════
+// CHART TABS
+// ════════════════════════════════════════════════════════════
+function switchTab(id,btn){
+  document.querySelectorAll("#chart-tabs .tab-btn").forEach(b=>b.classList.remove("active"));
+  document.querySelectorAll("[id^='tab-']").forEach(t=>t.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("tab-"+id).classList.add("active");
+  renderChart(id);
+}
+
+function renderChart(id){
+  if(!state.metricsData.length) return;
+  if(rendered.has(id)){
+    const el=document.getElementById("plt-"+id);
+    if(el&&el.data) Plotly.relayout(el,{autosize:true});
+    return;
+  }
+  rendered.add(id);
+  const bm=BM[state.industry];
+  const cfg={responsive:true,displayModeBar:false};
+  const base={template:"plotly_white",margin:{l:60,r:30,t:50,b:60}};
+
+  if(id==="oee-line"){
+    const lines=uniq(state.metricsData,"line");
+    const vals=lines.map(l=>aggOEE(state.metricsData.filter(r=>r.line===l)));
+    const colors=vals.map(v=>hexClr(v.oee*100,bm));
+    const fig={data:[{type:"bar",x:lines,y:vals.map(v=>+(v.oee*100).toFixed(1)),marker:{color:colors},text:vals.map(v=>p(v.oee)),textposition:"outside"}],
+      layout:{...base,title:"OEE by Production Line",yaxis:{title:"OEE %",range:[0,110]},shapes:[
+        {type:"line",x0:-0.5,x1:lines.length-0.5,y0:bm.oee_world_class,y1:bm.oee_world_class,line:{color:"green",dash:"dash",width:2}},
+        {type:"line",x0:-0.5,x1:lines.length-0.5,y0:bm.oee_good,y1:bm.oee_good,line:{color:"orange",dash:"dot",width:2}}
+      ],annotations:[{x:lines.length-0.5,y:bm.oee_world_class,text:"World Class",showarrow:false,font:{color:"green",size:11},xanchor:"right"},{x:lines.length-0.5,y:bm.oee_good,text:"Good",showarrow:false,font:{color:"orange",size:11},xanchor:"right"}]}};
+    Plotly.newPlot("plt-oee-line",fig.data,fig.layout,cfg);
+  }
+
+  if(id==="oee-shift"){
+    const shifts=SHIFT_ORDER.filter(s=>state.metricsData.some(r=>r.shift===s));
+    const vals=shifts.map(s=>aggOEE(state.metricsData.filter(r=>r.shift===s)));
+    const colors=vals.map(v=>hexClr(v.oee*100,bm));
+    const fig={data:[{type:"bar",x:shifts,y:vals.map(v=>+(v.oee*100).toFixed(1)),marker:{color:colors},text:vals.map(v=>p(v.oee)),textposition:"outside"}],
+      layout:{...base,title:"OEE by Shift",yaxis:{title:"OEE %",range:[0,110]},shapes:[
+        {type:"line",x0:-0.5,x1:shifts.length-0.5,y0:bm.oee_world_class,y1:bm.oee_world_class,line:{color:"green",dash:"dash",width:2}}
+      ]}};
+    Plotly.newPlot("plt-oee-shift",fig.data,fig.layout,cfg);
+  }
+
+  if(id==="trend"){
+    const lines=uniq(state.metricsData,"line");
+    const byLineDate=grp(state.metricsData,r=>`${r.line}|${toDS(r.date)}`);
+    const traces=lines.map(l=>{
+      const dates=[...new Set(state.metricsData.filter(r=>r.line===l).map(r=>toDS(r.date)))].sort();
+      const oees=dates.map(d=>{const k=`${l}|${d}`;const rows=byLineDate[k]||[];return rows.length?+(aggOEE(rows).oee*100).toFixed(1):null;});
+      return{type:"scatter",mode:"lines+markers",name:l,x:dates,y:oees};
+    });
+    Plotly.newPlot("plt-trend",traces,{...base,title:"OEE Trend Over Time",yaxis:{title:"OEE %",range:[0,100]},xaxis:{title:"Date"}},cfg);
+  }
+
+  if(id==="trio"){
+    const lines=uniq(state.metricsData,"line");
+    const aggs=lines.map(l=>aggOEE(state.metricsData.filter(r=>r.line===l)));
+    const traces=[
+      {type:"bar",name:"OEE",x:lines,y:aggs.map(a=>+(a.oee*100).toFixed(1)),marker:{color:"#3498db"},text:aggs.map(a=>p(a.oee)),textposition:"outside"},
+      {type:"bar",name:"TEEP",x:lines,y:aggs.map(a=>+(a.teep*100).toFixed(1)),marker:{color:"#9b59b6"},text:aggs.map(a=>p(a.teep)),textposition:"outside"},
+      {type:"bar",name:"OOE",x:lines,y:aggs.map(a=>+(a.ooe*100).toFixed(1)),marker:{color:"#1abc9c"},text:aggs.map(a=>p(a.ooe)),textposition:"outside"}
+    ];
+    Plotly.newPlot("plt-trio",traces,{...base,barmode:"group",title:"OEE vs TEEP vs OOE by Line",yaxis:{title:"%",range:[0,115]}},cfg);
+  }
+
+  if(id==="waterfall"){
+    const ov=aggOEE(state.metricsData);
+    const h=m=>`${(m/60).toFixed(0)}h`;
+    const fig=[{type:"waterfall",orientation:"v",
+      measure:["absolute","relative","relative","relative","relative","total"],
+      x:["Total Calendar","Schedule Loss","Availability Loss","Performance Loss","Quality Loss","Fully Productive"],
+      y:[ov.sumCal,-ov.sumSL,-ov.sumStop,-ov.sumPL,-ov.sumQL,ov.sumFP],
+      text:[h(ov.sumCal),`-${h(ov.sumSL)}`,`-${h(ov.sumStop)}`,`-${h(ov.sumPL)}`,`-${h(ov.sumQL)}`,h(ov.sumFP)],
+      textposition:"outside",
+      connector:{line:{color:"rgba(100,100,100,.4)"}},
+      increasing:{marker:{color:"#2ecc71"}},
+      decreasing:{marker:{color:"#e74c3c"}},
+      totals:{marker:{color:"#3498db"}}
+    }];
+    Plotly.newPlot("plt-waterfall",fig,{...base,title:"Time Loss Waterfall",yaxis:{title:"Minutes"}},cfg);
+  }
+
+  if(id==="six-losses"){
+    const lines=uniq(state.metricsData,"line");
+    const lossMap={};
+    if(state.stopsData.length){
+      for(const s of state.stopsData){
+        const cat=(s.stop_category||"").toLowerCase();
+        const loss=CAT_TO_LOSS[cat]||(s.stop_type?.toLowerCase()==="planned"?"Planned Stops":"Unplanned Stops");
+        if(!lossMap[s.line]) lossMap[s.line]={};
+        lossMap[s.line][loss]=(lossMap[s.line][loss]||0)+s.durationMin;
+      }
+      // Add perf/quality losses
+      for(const l of lines){
+        const agg=aggOEE(state.metricsData.filter(r=>r.line===l));
+        if(!lossMap[l]) lossMap[l]={};
+        lossMap[l]["Reduced Speed"]=(lossMap[l]["Reduced Speed"]||0)+agg.sumPL;
+        lossMap[l]["Production Rejects"]=(lossMap[l]["Production Rejects"]||0)+agg.sumQL*0.7;
+        lossMap[l]["Startup Rejects"]=(lossMap[l]["Startup Rejects"]||0)+agg.sumQL*0.3;
+      }
+    } else {
+      for(const l of lines){
+        const agg=aggOEE(state.metricsData.filter(r=>r.line===l));
+        lossMap[l]={"Unplanned Stops":agg.sumUStop,"Planned Stops":agg.sumPStop,"Reduced Speed":agg.sumPL,"Production Rejects":agg.sumQL*0.7,"Startup Rejects":agg.sumQL*0.3};
+      }
+    }
+    const traces=Object.entries(LOSS_COLORS).map(([cat,color])=>({
+      type:"bar",name:cat,x:lines,
+      y:lines.map(l=>+((lossMap[l]||{})[cat]||0).toFixed(1)),
+      marker:{color}
+    }));
+    Plotly.newPlot("plt-six-losses",traces,{...base,barmode:"stack",title:"Six Big Losses by Line (minutes)",yaxis:{title:"Time Lost (min)"}},cfg);
+  }
+
+  if(id==="pareto") renderParetoChart("plt-pareto",cfg,base);
+
+  if(id==="heatmap"){
+    const days=DAY_ORDER.filter(d=>state.metricsData.some(r=>normDate(r.date)?.toLocaleDateString("en-US",{weekday:"long"})===d));
+    const shifts=SHIFT_ORDER.filter(s=>state.metricsData.some(r=>r.shift===s));
+    const z=shifts.map(s=>days.map(d=>{
+      const rows=state.metricsData.filter(r=>r.shift===s&&normDate(r.date)?.toLocaleDateString("en-US",{weekday:"long"})===d);
+      return rows.length?+(aggOEE(rows).oee*100).toFixed(1):null;
+    }));
+    const text=z.map(row=>row.map(v=>v!=null?v.toFixed(1)+"%":""));
+    Plotly.newPlot("plt-heatmap",[{type:"heatmap",z,x:days,y:shifts,colorscale:"RdYlGn",zmin:0,zmax:100,text,texttemplate:"%{text}",textfont:{size:11},colorbar:{title:"OEE %"}}],{...base,title:"OEE Heatmap: Shift × Day of Week"},cfg);
+  }
+}
+
+function renderParetoChart(elId,cfg,base){
+  if(!state.stopsData.length){document.getElementById(elId).innerHTML='<div class="empty-state"><div class="empty-state-icon">📊</div><p>No stops data</p></div>';return;}
+  const byReason=grp(state.stopsData,s=>s.stop_reason||s.stop_category||"Unknown");
+  const totals=Object.entries(byReason).map(([k,v])=>({k,t:sum(v,"durationMin")})).sort((a,b)=>b.t-a.t);
+  const grandTotal=totals.reduce((s,r)=>s+r.t,0);
+  let cum=0;
+  const cumPct=totals.map(r=>{cum+=r.t;return+(cum/grandTotal*100).toFixed(1);});
+  Plotly.newPlot(elId,[
+    {type:"bar",name:"Time Lost (min)",x:totals.map(r=>r.k),y:totals.map(r=>+r.t.toFixed(1)),marker:{color:"#3498db"},yaxis:"y"},
+    {type:"scatter",name:"Cumulative %",x:totals.map(r=>r.k),y:cumPct,line:{color:"#e74c3c",width:2},yaxis:"y2",mode:"lines+markers"}
+  ],{...base,title:"Pareto: Stop Reasons",
+    yaxis:{title:"Time (min)"},
+    yaxis2:{title:"Cumulative %",overlaying:"y",side:"right",range:[0,110]},
+    shapes:[{type:"line",x0:-0.5,x1:totals.length-0.5,y0:80,y1:80,xref:"x",yref:"y2",line:{color:"red",dash:"dash"}}]
+  },cfg);
+}
+
+// ════════════════════════════════════════════════════════════
+// STOP ANALYSIS PAGE
+// ════════════════════════════════════════════════════════════
+function renderStopPage(){
+  document.getElementById("no-data-stops").style.display="none";
+  document.getElementById("stops-content").style.display="block";
+
+  const stops=state.stopsData;
+  const kH=n=>`<div class="kpi-card blue"><div class="kpi-label">${n[0]}</div><div class="kpi-value">${n[1]}</div></div>`;
+  const totalMin=sum(stops,"durationMin");
+  const avgMin=stops.length?totalMin/stops.length:0;
+  const unplPct=stops.length?stops.filter(s=>(s.stop_type||"").toLowerCase()==="unplanned").length/stops.length*100:0;
+  document.getElementById("stops-kpis").innerHTML=[
+    ["Stop Events",stops.length],["Total Time Lost",f(totalMin)+" min"],["Avg Duration",f(avgMin)+" min"],["Unplanned %",f(unplPct)+"%"]
+  ].map(kH).join("");
+
+  // Populate filters
+  const lineFilter=document.getElementById("fl-line");
+  lineFilter.innerHTML='<option value="">All Lines</option>'+uniq(stops,"line").map(l=>`<option value="${l}">${l}</option>`).join("");
+  const catFilter=document.getElementById("fl-cat");
+  catFilter.innerHTML='<option value="">All Categories</option>'+uniq(stops,"stop_category").map(c=>`<option value="${c}">${c}</option>`).join("");
+
+  renderStopTable();
+  renderParetoChart("plt-pareto2",{responsive:true,displayModeBar:false},{template:"plotly_white",margin:{l:60,r:30,t:50,b:80}});
+
+  // Scatter: frequency vs avg duration
+  const byReason=grp(stops,s=>s.stop_reason||s.stop_category||"Unknown");
+  const scatter=Object.entries(byReason).map(([k,v])=>({k,freq:v.length,avg:sum(v,"durationMin")/v.length,total:sum(v,"durationMin")}));
+  Plotly.newPlot("plt-scatter",[{type:"scatter",mode:"markers+text",x:scatter.map(r=>r.freq),y:scatter.map(r=>+r.avg.toFixed(1)),
+    text:scatter.map(r=>r.k),textposition:"top center",marker:{size:scatter.map(r=>Math.max(r.total/totalMin*60,6)),color:"#e74c3c",opacity:.7}}],
+    {template:"plotly_white",margin:{l:60,r:30,t:50,b:60},title:"Frequency vs Avg Duration",xaxis:{title:"Frequency"},yaxis:{title:"Avg Duration (min)"}},{responsive:true,displayModeBar:false});
+
+  // Category summary
+  const catGrp=grp(stops,s=>s.stop_category||"Unknown");
+  const catRows=Object.entries(catGrp).map(([cat,rows])=>({cat,count:rows.length,total:sum(rows,"durationMin").toFixed(1),avg:(sum(rows,"durationMin")/rows.length).toFixed(1)})).sort((a,b)=>b.total-a.total);
+  document.getElementById("cat-summary-tbl").innerHTML=`<table class="data-table"><thead><tr><th>Category</th><th>Events</th><th>Total (min)</th><th>Avg (min)</th></tr></thead><tbody>${catRows.map(r=>`<tr><td>${r.cat}</td><td>${r.count}</td><td>${r.total}</td><td>${r.avg}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function renderStopTable(){
+  const line=document.getElementById("fl-line").value;
+  const type=document.getElementById("fl-type").value;
+  const cat=document.getElementById("fl-cat").value;
+  let rows=state.stopsData;
+  if(line) rows=rows.filter(r=>r.line===line);
+  if(type) rows=rows.filter(r=>(r.stop_type||"").toLowerCase()===type);
+  if(cat) rows=rows.filter(r=>r.stop_category===cat);
+  rows=[...rows].sort((a,b)=>b.durationMin-a.durationMin);
+  const header="<tr><th>Line</th><th>Date</th><th>Shift</th><th>Start</th><th>End</th><th>Duration (min)</th><th>Type</th><th>Category</th><th>Reason</th></tr>";
+  const body=rows.slice(0,200).map(r=>{
+    const badge=r.stop_type?.toLowerCase()==="planned"?'<span class="badge badge-blue">Planned</span>':'<span class="badge badge-red">Unplanned</span>';
+    return`<tr><td>${r.line||""}</td><td>${toDS(r.date)}</td><td>${r.shift||""}</td><td>${fmtDT(r.stop_start)}</td><td>${fmtDT(r.stop_end)}</td><td>${f(r.durationMin)}</td><td>${badge}</td><td>${r.stop_category||""}</td><td>${r.stop_reason||""}</td></tr>`;
+  }).join("");
+  document.getElementById("stops-tbl").innerHTML=`<table class="data-table"><thead>${header}</thead><tbody>${body}</tbody></table>`;
+}
+
+// ════════════════════════════════════════════════════════════
+// SHIFT COMPARISON PAGE
+// ════════════════════════════════════════════════════════════
+function renderShiftPage(){
+  document.getElementById("no-data-shifts").style.display="none";
+  document.getElementById("shifts-content").style.display="block";
+  const cfg={responsive:true,displayModeBar:false};
+  const base={template:"plotly_white",margin:{l:60,r:30,t:50,b:60}};
+
+  const mkTable=(aggs,keyField)=>{
+    const hdr=["OEE%","Avail%","Perf%","Qual%","TEEP%","Units","Good Units"].map(h=>`<th>${h}</th>`).join("");
+    const rows=aggs.map(({k,a})=>`<tr><td><b>${k}</b></td><td>${p(a.oee)}</td><td>${p(a.avail)}</td><td>${p(a.perf)}</td><td>${p(a.qual)}</td><td>${p(a.teep)}</td><td>${Math.round(a.sumTotal).toLocaleString()}</td><td>${Math.round(a.sumGood).toLocaleString()}</td></tr>`).join("");
+    return`<table class="data-table"><thead><tr><th>${keyField}</th>${hdr}</tr></thead><tbody>${rows}</tbody></table>`;
+  };
+
+  const shifts=SHIFT_ORDER.filter(s=>state.metricsData.some(r=>r.shift===s));
+  const shiftAggs=shifts.map(s=>({k:s,a:aggOEE(state.metricsData.filter(r=>r.shift===s))}));
+  document.getElementById("shift-tbl").innerHTML=mkTable(shiftAggs,"Shift");
+
+  if(shiftAggs.length>=2){
+    const best=shiftAggs.reduce((b,r)=>r.a.oee>b.a.oee?r:b);
+    const worst=shiftAggs.reduce((b,r)=>r.a.oee<b.a.oee?r:b);
+    document.getElementById("shift-insight").innerHTML=`💡 <b>${best.k}</b> is best (${p(best.a.oee)}) · <b>${worst.k}</b> is worst (${p(worst.a.oee)}) · Gap: ${((best.a.oee-worst.a.oee)*100).toFixed(1)} pp`;
+  }
+
+  const lines=uniq(state.metricsData,"line");
+  const lineAggs=lines.map(l=>({k:l,a:aggOEE(state.metricsData.filter(r=>r.line===l))}));
+  document.getElementById("line-tbl").innerHTML=mkTable(lineAggs,"Line");
+
+  if(lineAggs.length>=2){
+    const best=lineAggs.reduce((b,r)=>r.a.oee>b.a.oee?r:b);
+    const worst=lineAggs.reduce((b,r)=>r.a.oee<b.a.oee?r:b);
+    const uplift=((best.a.oee/lineAggs.reduce((s,r)=>s+r.a.oee,0)*lineAggs.length)-1)*100;
+    document.getElementById("line-insight").innerHTML=`💡 <b>${best.k}</b> is best (${p(best.a.oee)}) · <b>${worst.k}</b> needs most improvement · If all lines = ${best.k}: output +${uplift.toFixed(1)}%`;
+  }
+
+  // Shift bars
+  const shiftTraces=["oee","avail","perf","qual"].map((m,i)=>({type:"bar",name:["OEE","Availability","Performance","Quality"][i],x:shifts,y:shiftAggs.map(({a})=>+(a[m]*100).toFixed(1)),marker:{color:["#3498db","#2ecc71","#f39c12","#9b59b6"][i]}}));
+  Plotly.newPlot("plt-shift-bars",shiftTraces,{...base,barmode:"group",title:"OEE Components by Shift",yaxis:{title:"%",range:[0,115]}},cfg);
+
+  // Line bars
+  const lineTraces=["oee","avail","perf","qual"].map((m,i)=>({type:"bar",name:["OEE","Availability","Performance","Quality"][i],x:lines,y:lineAggs.map(({a})=>+(a[m]*100).toFixed(1)),marker:{color:["#3498db","#2ecc71","#f39c12","#9b59b6"][i]}}));
+  Plotly.newPlot("plt-line-bars",lineTraces,{...base,barmode:"group",title:"OEE Components by Line",yaxis:{title:"%",range:[0,115]}},cfg);
+
+  // Shift × line heatmap
+  const z=shifts.map(s=>lines.map(l=>{const rows=state.metricsData.filter(r=>r.shift===s&&r.line===l);return rows.length?+(aggOEE(rows).oee*100).toFixed(1):null;}));
+  const txt=z.map(row=>row.map(v=>v!=null?v.toFixed(1)+"%":""));
+  Plotly.newPlot("plt-sl-heat",[{type:"heatmap",z,x:lines,y:shifts,colorscale:"RdYlGn",zmin:0,zmax:100,text:txt,texttemplate:"%{text}",colorbar:{title:"OEE %"}}],{...base,title:"OEE %: Shift × Line"},cfg);
+}
+
+// ════════════════════════════════════════════════════════════
+// BENCHMARK PAGE
+// ════════════════════════════════════════════════════════════
+function renderBenchmarkPage(){
+  document.getElementById("no-data-bm").style.display="none";
+  document.getElementById("bm-content").style.display="block";
+  const industry=document.getElementById("bm-industry").value||state.industry;
+  const bm=BM[industry];
+  const ov=aggOEE(state.metricsData);
+  const cfg={responsive:true,displayModeBar:false};
+  const base={template:"plotly_white",margin:{l:60,r:30,t:50,b:80}};
+
+  document.getElementById("bm-tbl-title").textContent=`Your Performance vs ${industry}`;
+
+  const rows=[
+    {label:"OEE",val:ov.oee,avg:bm.oee_average,good:bm.oee_good,wc:bm.oee_world_class},
+    {label:"Availability",val:ov.avail,avg:bm.availability_target-10,good:bm.availability_target-2,wc:bm.availability_target},
+    {label:"Performance",val:ov.perf,avg:bm.performance_target-10,good:bm.performance_target-3,wc:bm.performance_target},
+    {label:"Quality",val:ov.qual,avg:bm.quality_target-5,good:bm.quality_target-1,wc:bm.quality_target},
+    {label:"TEEP",val:ov.teep,avg:bm.teep_average,good:bm.teep_average+10,wc:bm.teep_world_class},
+    {label:"OOE",val:ov.ooe,avg:bm.oee_average-5,good:bm.oee_good-5,wc:bm.oee_world_class-5},
+    {label:"Utilization",val:ov.util,avg:40,good:55,wc:70}
+  ];
+
+  const statusBadge=(pv,r)=>{if(pv>=r.wc)return'<span class="badge badge-green">✅ World Class</span>';if(pv>=r.good)return'<span class="badge badge-blue">🟡 Good</span>';if(pv>=r.avg)return'<span class="badge badge-yellow">🟠 Average</span>';return'<span class="badge badge-red">🔴 Below Avg</span>';};
+  const tblBody=rows.map(r=>{const pv=+(r.val*100).toFixed(1);const gap=+(pv-r.wc).toFixed(1);const gClr=gap>=0?"#27ae60":"#e74c3c";const sign=gap>=0?"+":"";return`<tr><td><b>${r.label}</b></td><td><b>${pv}%</b></td><td>${r.avg}%</td><td>${r.good}%</td><td>${r.wc}%</td><td style="color:${gClr};font-weight:700">${sign}${gap} pp</td><td>${statusBadge(pv,r)}</td></tr>`;}).join("");
+  document.getElementById("bm-full-tbl").innerHTML=`<table class="data-table"><thead><tr><th>Metric</th><th>Your Value</th><th>Industry Avg</th><th>Good</th><th>World Class</th><th>Gap to WC</th><th>Status</th></tr></thead><tbody>${tblBody}</tbody></table>`;
+
+  // Gap chart
+  const mLabels=rows.slice(0,5).map(r=>r.label);
+  const mVals=rows.slice(0,5).map(r=>+(r.val*100).toFixed(1));
+  const mWC=rows.slice(0,5).map(r=>r.wc);
+  Plotly.newPlot("plt-gap",[
+    {type:"bar",name:"Your Value",x:mLabels,y:mVals,marker:{color:mVals.map((v,i)=>v>=mWC[i]?"#2ecc71":v>=(rows[i].good)?`#f39c12`:"#e74c3c")},text:mVals.map(v=>v+"%"),textposition:"outside"},
+    {type:"scatter",name:"World Class",x:mLabels,y:mWC,mode:"markers",marker:{symbol:"line-ew",size:20,color:"#2c3e50",line:{width:3}}}
+  ],{...base,title:"Your Metrics vs World-Class Target",yaxis:{title:"%",range:[0,110]},barmode:"overlay"},cfg);
+
+  // Recommendations
+  const compGaps=[
+    {label:"Availability",val:ov.avail*100,target:bm.availability_target},
+    {label:"Performance",val:ov.perf*100,target:bm.performance_target},
+    {label:"Quality",val:ov.qual*100,target:bm.quality_target}
+  ].sort((a,b)=>(a.val-a.target)-(b.val-b.target));
+
+  const recContent={
+    Availability:`<ul style="padding-left:18px;line-height:2">
+      <li>Implement <b>TPM (Total Productive Maintenance)</b> — target zero breakdowns</li>
+      <li>Track <b>MTBF & MTTR</b> per machine</li>
+      <li>Apply <b>SMED</b> methodology to reduce changeover time</li>
+      <li>Set up real-time downtime alerts</li>
+      ${state.stopsData.length?`<li>Top stop reasons: ${Object.entries(grp(state.stopsData,s=>s.stop_reason||"Unknown")).map(([k,v])=>({k,t:sum(v,"durationMin")})).sort((a,b)=>b.t-a.t).slice(0,3).map(r=>r.k).join(", ")}</li>`:""}
+    </ul>`,
+    Performance:`<ul style="padding-left:18px;line-height:2">
+      <li>Verify <b>ideal cycle time</b> settings — if OEE Performance > 100%, ICT is too high</li>
+      <li>Map <b>speed losses by shift</b> to find patterns</li>
+      <li>Capture <b>micro-stops < 5 min</b> that don't appear in downtime logs</li>
+      <li>Identify and address <b>bottleneck constraints</b></li>
+    </ul>`,
+    Quality:`<ul style="padding-left:18px;line-height:2">
+      <li>Run <b>SPC (Statistical Process Control)</b> to detect process drift early</li>
+      <li>Investigate <b>startup rejects</b> — first-off inspections at shift start</li>
+      <li>Pareto your <b>defect types</b> — fix the top 20% causing 80% of rejects</li>
+      <li>Review process parameters (temperature, pressure, speed) for drift</li>
+    </ul>`
+  };
+
+  let recHTML="";
+  compGaps.forEach((r,i)=>{
+    const gap=r.val-r.target;
+    const cls=i===0?"rec-card":gap>0?"rec-card green":"rec-card yellow";
+    const rank=i===0?"#1 Priority":i===1?"#2":"#3";
+    const gStr=gap>=0?`+${gap.toFixed(1)} pp above target`:` ${gap.toFixed(1)} pp below target`;
+    recHTML+=`<div class="${cls}"><div class="rec-title">${rank} — ${r.label}: ${r.val.toFixed(1)}% (${gStr})</div><div class="rec-body">${recContent[r.label]}</div></div>`;
+  });
+  document.getElementById("recommendations").innerHTML=recHTML;
+
+  // TEEP scenarios
+  const days=uniq(state.metricsData,"date").length||1;
+  const pptPerDay=ov.sumPPT/days;
+  const calPerDay=ov.sumCal/days;
+  const scenarioRows=[0,2,4,8].map(h=>{
+    const newPPT=Math.min(pptPerDay+h*60,calPerDay);
+    const newUtil=newPPT/calPerDay;
+    const newTEEP=ov.oee*newUtil;
+    return`<tr><td>${h===0?"Current (baseline)":"+"+h+"h/day"}</td><td>${newPPT.toFixed(0)} min</td><td>${(newUtil*100).toFixed(1)}%</td><td>${(newTEEP*100).toFixed(1)}%</td><td>${h===0?"—":`+${((newTEEP-ov.teep)*100).toFixed(1)} pp`}</td></tr>`;
+  }).join("");
+  document.getElementById("teep-scenarios").innerHTML=`<table class="data-table"><thead><tr><th>Scenario</th><th>PPT/day</th><th>Utilization</th><th>TEEP</th><th>TEEP Uplift</th></tr></thead><tbody>${scenarioRows}</tbody></table>`;
+  document.getElementById("bm-content").querySelector(".info-box")?.remove();
+  document.getElementById("bm-content").insertAdjacentHTML("beforeend",`<div class="info-box" style="margin-top:-10px">ℹ️ ${bm.notes}</div>`);
+}
+
+// ════════════════════════════════════════════════════════════
+// EXPORT
+// ════════════════════════════════════════════════════════════
+function exportExcel(){
+  if(!state.metricsData.length){alert("No data to export. Process data first.");return;}
+  const wb=XLSX.utils.book_new();
+  const bm=BM[state.industry];
+  const ov=aggOEE(state.metricsData);
+
+  // Sheet 1: Summary KPIs
+  const lines=uniq(state.metricsData,"line");
+  const s1=lines.map(l=>{const a=aggOEE(state.metricsData.filter(r=>r.line===l));return{Line:l,"OEE%":+(a.oee*100).toFixed(1),"Avail%":+(a.avail*100).toFixed(1),"Perf%":+(a.perf*100).toFixed(1),"Qual%":+(a.qual*100).toFixed(1),"TEEP%":+(a.teep*100).toFixed(1),"OOE%":+(a.ooe*100).toFixed(1),Shifts:state.metricsData.filter(r=>r.line===l).length,TotalUnits:Math.round(a.sumTotal),GoodUnits:Math.round(a.sumGood)};});
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(s1),"Summary KPIs");
+
+  // Sheet 2: Per-shift detail
+  const s2=state.metricsData.map(r=>({Line:r.line,Shift:r.shift,Date:toDS(r.date),"PPT(min)":r.planned_production_time_min,"StopTime(min)":+r.totalStop.toFixed(1),"RunTime(min)":+r.runTime.toFixed(1),TotalUnits:r.total_units_produced,GoodUnits:r.good_units,"OEE%":+(r.oee*100).toFixed(1),"Avail%":+(r.avail*100).toFixed(1),"Perf%":+(r.perf*100).toFixed(1),"Qual%":+(r.qual*100).toFixed(1),"TEEP%":+(r.teep*100).toFixed(1),"OOE%":+(r.ooe*100).toFixed(1)}));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(s2),"Per-Shift Detail");
+
+  // Sheet 3: Stop analysis
+  if(state.stopsData.length){
+    const s3=state.stopsData.map(s=>({Line:s.line,Date:toDS(s.date),Shift:s.shift,StopStart:fmtDT(s.stop_start),StopEnd:fmtDT(s.stop_end),"Duration(min)":+s.durationMin.toFixed(1),Type:s.stop_type,Category:s.stop_category,Reason:s.stop_reason}));
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(s3),"Stop Analysis");
+  }
+
+  // Sheet 4: Benchmark
+  const s4=[
+    {Metric:"OEE",YourValue:+(ov.oee*100).toFixed(1),IndustryAvg:bm.oee_average,Good:bm.oee_good,WorldClass:bm.oee_world_class,GapPP:+((ov.oee*100)-bm.oee_world_class).toFixed(1)},
+    {Metric:"Availability",YourValue:+(ov.avail*100).toFixed(1),IndustryAvg:bm.availability_target-10,Good:bm.availability_target-2,WorldClass:bm.availability_target,GapPP:+((ov.avail*100)-bm.availability_target).toFixed(1)},
+    {Metric:"Performance",YourValue:+(ov.perf*100).toFixed(1),IndustryAvg:bm.performance_target-10,Good:bm.performance_target-3,WorldClass:bm.performance_target,GapPP:+((ov.perf*100)-bm.performance_target).toFixed(1)},
+    {Metric:"Quality",YourValue:+(ov.qual*100).toFixed(1),IndustryAvg:bm.quality_target-5,Good:bm.quality_target-1,WorldClass:bm.quality_target,GapPP:+((ov.qual*100)-bm.quality_target).toFixed(1)},
+    {Metric:"TEEP",YourValue:+(ov.teep*100).toFixed(1),IndustryAvg:bm.teep_average,Good:bm.teep_average+10,WorldClass:bm.teep_world_class,GapPP:+((ov.teep*100)-bm.teep_world_class).toFixed(1)}
+  ];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(s4),"Benchmark");
+
+  XLSX.writeFile(wb,"oee_report.xlsx");
+}
+
+// ════════════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════════════
+function init(){
+  const indSel=document.getElementById("industry-select");
+  const bmSel=document.getElementById("bm-industry");
+  Object.keys(BM).forEach(k=>{
+    indSel.innerHTML+=`<option value="${k}">${k}</option>`;
+    bmSel.innerHTML+=`<option value="${k}">${k}</option>`;
+  });
+  indSel.value="Automotive"; bmSel.value="Automotive";
+  bmNote(BM["Automotive"]);
+  indSel.addEventListener("change",()=>bmNote(BM[indSel.value]));
+}
+init();
+</script>
+</body>
+</html>

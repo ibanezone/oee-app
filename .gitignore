@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Streamlit local secrets
+.streamlit/secrets.toml
+
+# Generated Excel / PDF reports (not source code)
+sample_data/*.xlsx
+sample_data/*.xls
+
+# Documentation (generated, may contain screenshots)
+*.docx
+*.pdf
+
+# Logs & temp
+*.log
+/tmp/
+
+# IDE
+.vscode/
+.idea/
+*.swp
