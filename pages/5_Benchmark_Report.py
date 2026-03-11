@@ -217,6 +217,10 @@ for src in BENCHMARK_SOURCES:
     with st.expander(f"**{src['name']}**"):
         st.markdown(f"**URL:** [{src['url']}]({src['url']})")
         st.markdown(src["note"])
+        if src.get("key_figures"):
+            st.markdown("**Key figures used in this app:**")
+            for fig in src["key_figures"]:
+                st.markdown(f"- {fig}")
 
 st.info(
     "Benchmarks are indicative and based on published industry surveys. "
