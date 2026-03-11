@@ -10,10 +10,12 @@ Stops data is at EVENT level with exact timestamps (no shift column).
 The OEE app derives which shift each stop belongs to from the timestamps.
 
 Run from the oee_app/ folder:
-    python sample_data/generate_samples.py
+    python sample_data/generate_samples.py           # sequential (no overlap)
+    python sample_data/generate_samples.py --overlap  # overlapping orders
 """
 from __future__ import annotations
 
+import argparse
 import os
 import random
 from datetime import datetime, timedelta
@@ -152,7 +154,18 @@ def generate_order(
 
 # ── Main generation ────────────────────────────────────────────────────────────
 
-def generate():
+def generate(overlap: bool = False):
+    """
+    Generate sample production and stop data.
+
+    Parameters
+    ----------
+    overlap : bool
+        False (default) — orders run sequentially with a 0-3 h gap between them.
+        True            — next order starts 0.5–2 h after the *previous start*,
+                          so multiple orders can run simultaneously on the same
+                          production line (overlapping timestamps).
+    """
     prod_rows = []
     all_stops = []
     order_counter = 1
@@ -194,14 +207,19 @@ def generate():
                 all_stops.extend(stops)
                 order_counter += 1
 
-                # Gap between orders (0–3 h)
-                cursor = order_end + timedelta(hours=random.uniform(0, 3))
+                if overlap:
+                    # Next order starts 0.5–2 h after this one started → orders overlap
+                    cursor = order_start + timedelta(hours=random.uniform(0.5, 2.0))
+                else:
+                    # Sequential: next order starts 0–3 h after this one ends
+                    cursor = order_end + timedelta(hours=random.uniform(0, 3))
 
     prod_df  = pd.DataFrame(prod_rows)
     stops_df = pd.DataFrame(all_stops)
 
-    prod_path  = os.path.join(OUT_DIR, "sample_production.xlsx")
-    stops_path = os.path.join(OUT_DIR, "sample_stops.xlsx")
+    suffix = "_overlap" if overlap else ""
+    prod_path  = os.path.join(OUT_DIR, f"sample_production{suffix}.xlsx")
+    stops_path = os.path.join(OUT_DIR, f"sample_stops{suffix}.xlsx")
 
     prod_df.to_excel(prod_path,  index=False)
     stops_df.to_excel(stops_path, index=False)
@@ -212,16 +230,25 @@ def generate():
     print(f"   Columns: {list(stops_df.columns)}")
     print()
 
-    # Quick sanity check: show a few orders that span shifts
+    # Quick sanity check
     prod_df["duration_h"] = (
         pd.to_datetime(prod_df["order_end"]) - pd.to_datetime(prod_df["order_start"])
     ).dt.total_seconds() / 3600
     cross = prod_df[prod_df["duration_h"] > 7]
     print(f"  Orders spanning >7 h (likely crossing shifts): {len(cross)}")
+    if overlap:
+        overlapping = prod_df.groupby("line").apply(
+            lambda g: (g.sort_values("order_start")["order_start"].shift(-1) < g.sort_values("order_start")["order_end"]).sum()
+        ).sum()
+        print(f"  Overlapping order pairs: {overlapping}")
     print()
     print("  Sample orders:")
     print(prod_df[["order_id", "line", "order_start", "order_end", "total_units_produced"]].head(8).to_string(index=False))
 
 
 if __name__ == "__main__":
-    generate()
+    parser = argparse.ArgumentParser(description="Generate OEE sample data")
+    parser.add_argument("--overlap", action="store_true",
+                        help="Generate overlapping orders on the same production line")
+    args = parser.parse_args()
+    generate(overlap=args.overlap)

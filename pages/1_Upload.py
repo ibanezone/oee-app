@@ -391,10 +391,23 @@ elif st.session_state.data_loaded:
 st.markdown("---")
 st.subheader("Need sample data to test?")
 st.caption("Click to generate and download realistic sample files instantly — no setup required.")
+
+sample_mode = st.radio(
+    "Sample dataset type",
+    ["Sequential (no overlap)", "With overlap (concurrent orders on same line)"],
+    horizontal=True,
+    help=(
+        "**Sequential**: each order finishes before the next begins on the same line. "
+        "**With overlap**: multiple orders run simultaneously on the same production line "
+        "— useful for testing how the app handles concurrent production."
+    ),
+)
+_overlap = sample_mode.startswith("With overlap")
+
 col_a, col_b = st.columns(2)
 
 @st.cache_data(show_spinner=False)
-def _build_sample_files():
+def _build_sample_files(overlap: bool = False):
     """Generate sample production and stops DataFrames in memory."""
     import io
     import sys as _sys
@@ -422,7 +435,10 @@ def _build_sample_files():
                 prod_rows.append(generate_order(f"ORD-{order_counter:04d}", line, cfg, o_start, o_end, actual_stop))
                 all_stops.extend(stops)
                 order_counter += 1
-                cursor = o_end + timedelta(hours=random.uniform(0, 3))
+                if overlap:
+                    cursor = o_start + timedelta(hours=random.uniform(0.5, 2.0))
+                else:
+                    cursor = o_end + timedelta(hours=random.uniform(0, 3))
 
     prod_df  = pd.DataFrame(prod_rows)
     stops_df = pd.DataFrame(all_stops)
@@ -434,20 +450,23 @@ def _build_sample_files():
     prod_buf.seek(0); stops_buf.seek(0)
     return prod_buf.getvalue(), stops_buf.getvalue()
 
-if col_a.button("⬇ Generate & Download sample_production.xlsx"):
+_prod_fname  = "sample_production_overlap.xlsx"  if _overlap else "sample_production.xlsx"
+_stops_fname = "sample_stops_overlap.xlsx"       if _overlap else "sample_stops.xlsx"
+
+if col_a.button("⬇ Generate & Download production file"):
     with st.spinner("Generating sample data…"):
-        prod_bytes, _ = _build_sample_files()
+        prod_bytes, _ = _build_sample_files(_overlap)
     col_a.download_button(
         "⬇ Click here to download", prod_bytes,
-        "sample_production.xlsx",
+        _prod_fname,
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
 
-if col_b.button("⬇ Generate & Download sample_stops.xlsx"):
+if col_b.button("⬇ Generate & Download stops file"):
     with st.spinner("Generating sample data…"):
-        _, stops_bytes = _build_sample_files()
+        _, stops_bytes = _build_sample_files(_overlap)
     col_b.download_button(
         "⬇ Click here to download", stops_bytes,
-        "sample_stops.xlsx",
+        _stops_fname,
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )

@@ -215,7 +215,7 @@ st.caption(
 )
 for src in BENCHMARK_SOURCES:
     with st.expander(f"**{src['name']}**"):
-        st.markdown(f"**URL:** {src['url']}")
+        st.markdown(f"**URL:** [{src['url']}]({src['url']})")
         st.markdown(src["note"])
 
 st.info(
